@@ -1,0 +1,30 @@
+[Unit]
+Description=Cortex IA v0.3.0 - Producao Real B3 (Port 8000)
+After=network-online.target docker.service
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=cortex
+Group=cortex
+WorkingDirectory=/opt/cortex-ia
+EnvironmentFile=-/opt/cortex-ia/.env
+ExecStartPre=/bin/mkdir -p /var/log/projetos/cortex-ia
+ExecStart=/opt/cortex-ia/.venv/bin/python /opt/cortex-ia/main.py
+Restart=always
+RestartSec=5
+TimeoutStopSec=90
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=0077
+LimitNOFILE=65535
+ReadWritePaths=/opt/cortex-ia/data /opt/cortex-ia/logs /opt/cortex-ia/backups /var/log/projetos/cortex-ia
+
+[Install]
+WantedBy=multi-user.target

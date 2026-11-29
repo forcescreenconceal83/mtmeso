@@ -1,0 +1,316 @@
+Patrimonio Total Atual =
+SUMX(
+    VALUES('fact_equity'[wallet_id]),
+    CALCULATE(
+        MAXX(
+            TOPN(
+                1,
+                'fact_equity',
+                'fact_equity'[date], DESC,
+                'fact_equity'[timestamp], DESC,
+                'fact_equity'[id], DESC
+            ),
+            'fact_equity'[total_equity]
+        )
+    )
+)
+
+Patrimonio Operacional Atual =
+SUMX(
+    VALUES('fact_equity'[wallet_id]),
+    CALCULATE(
+        MAXX(
+            TOPN(
+                1,
+                'fact_equity',
+                'fact_equity'[date], DESC,
+                'fact_equity'[timestamp], DESC,
+                'fact_equity'[id], DESC
+            ),
+            'fact_equity'[operational_equity]
+        )
+    )
+)
+
+Caixa Livre Atual =
+SUMX(
+    VALUES('fact_equity'[wallet_id]),
+    CALCULATE(
+        MAXX(
+            TOPN(
+                1,
+                'fact_equity',
+                'fact_equity'[date], DESC,
+                'fact_equity'[timestamp], DESC,
+                'fact_equity'[id], DESC
+            ),
+            'fact_equity'[free_cash]
+        )
+    )
+)
+
+Cofre Protegido Atual =
+SUMX(
+    VALUES('fact_equity'[wallet_id]),
+    CALCULATE(
+        MAXX(
+            TOPN(
+                1,
+                'fact_equity',
+                'fact_equity'[date], DESC,
+                'fact_equity'[timestamp], DESC,
+                'fact_equity'[id], DESC
+            ),
+            'fact_equity'[vault_reserve_cash]
+        )
+    )
+)
+
+Capital Alocado Custodia =
+SUM('fact_positions'[market_value])
+
+Poder de Compra IA =
+SUM('kpi_summary'[buying_power])
+
+PnL Nao Realizado =
+SUM('fact_positions'[unrealized_pnl])
+
+PnL Realizado Acumulado =
+CALCULATE(
+    SUM('fact_trades'[realized_pnl]),
+    'fact_trades'[action] = "SELL"
+)
+
+PnL Total Consolidado =
+[PnL Realizado Acumulado] + [PnL Nao Realizado]
+
+Taxas B3 Acumuladas =
+SUM('fact_trades'[fee])
+
+Retorno Acumulado Pct =
+VAR InitCap = SUM('kpi_summary'[initial_capital])
+VAR CurEq = SUM('kpi_summary'[total_equity])
+RETURN
+DIVIDE(CurEq - InitCap, InitCap, 0.0)
+
+Retorno Diario Pct =
+VAR TotalEq = SUM('kpi_summary'[total_equity])
+VAR WeightedDaily =
+    SUMX(
+        'kpi_summary',
+        'kpi_summary'[total_equity] * DIVIDE('kpi_summary'[daily_return_pct], 100.0, 0.0)
+    )
+RETURN
+DIVIDE(WeightedDaily, TotalEq, 0.0)
+
+High Water Mark =
+SUMX(
+    VALUES('fact_equity'[wallet_id]),
+    CALCULATE(
+        MAX('fact_equity'[high_water_mark])
+    )
+)
+
+Drawdown Atual Pct =
+VAR CurrentEq = [Patrimonio Total Atual]
+VAR CurrentHwm =
+    SUMX(
+        VALUES('fact_equity'[wallet_id]),
+        CALCULATE(
+            MAXX(
+                TOPN(
+                    1,
+                    'fact_equity',
+                    'fact_equity'[date], DESC,
+                    'fact_equity'[timestamp], DESC,
+                    'fact_equity'[id], DESC
+                ),
+                'fact_equity'[high_water_mark]
+            )
+        )
+    )
+RETURN
+MIN(0.0, DIVIDE(CurrentEq - CurrentHwm, CurrentHwm, 0.0))
+
+Max Drawdown Historico Pct =
+DIVIDE(
+    MIN('fact_equity'[drawdown_pct]),
+    100.0,
+    0.0
+)
+
+Sharpe Anualizado =
+VAR TotalEq = SUM('kpi_summary'[total_equity])
+VAR WeightedVal =
+    SUMX(
+        'kpi_summary',
+        'kpi_summary'[total_equity] * 'kpi_summary'[sharpe_annualized]
+    )
+RETURN
+IF(
+    TotalEq > 0,
+    DIVIDE(WeightedVal, TotalEq, 0.0),
+    AVERAGE('kpi_summary'[sharpe_annualized])
+)
+
+Sortino Anualizado =
+VAR TotalEq = SUM('kpi_summary'[total_equity])
+VAR WeightedVal =
+    SUMX(
+        'kpi_summary',
+        'kpi_summary'[total_equity] * 'kpi_summary'[sortino_annualized]
+    )
+RETURN
+IF(
+    TotalEq > 0,
+    DIVIDE(WeightedVal, TotalEq, 0.0),
+    AVERAGE('kpi_summary'[sortino_annualized])
+)
+
+Calmar Ratio =
+VAR TotalEq = SUM('kpi_summary'[total_equity])
+VAR WeightedVal =
+    SUMX(
+        'kpi_summary',
+        'kpi_summary'[total_equity] * 'kpi_summary'[calmar_ratio]
+    )
+RETURN
+IF(
+    TotalEq > 0,
+    DIVIDE(WeightedVal, TotalEq, 0.0),
+    AVERAGE('kpi_summary'[calmar_ratio])
+)
+
+Volatilidade Anualizada Pct =
+VAR TotalEq = SUM('kpi_summary'[total_equity])
+VAR WeightedVol =
+    SUMX(
+        'kpi_summary',
+        'kpi_summary'[total_equity] * 'kpi_summary'[volatility_annualized_pct]
+    )
+VAR AvgVol =
+    IF(
+        TotalEq > 0,
+        DIVIDE(WeightedVol, TotalEq, 0.0),
+        AVERAGE('kpi_summary'[volatility_annualized_pct])
+    )
+RETURN
+DIVIDE(AvgVol, 100.0, 0.0)
+
+Total Ordens Executadas =
+COUNTROWS('fact_trades')
+
+Total Compras Executadas =
+CALCULATE(
+    COUNTROWS('fact_trades'),
+    'fact_trades'[action] = "BUY"
+)
+
+Total Vendas Executadas =
+CALCULATE(
+    COUNTROWS('fact_trades'),
+    'fact_trades'[action] = "SELL"
+)
+
+Win Rate Vendas Pct =
+VAR TotalSells = [Total Vendas Executadas]
+VAR WinSells =
+    CALCULATE(
+        COUNTROWS('fact_trades'),
+        'fact_trades'[action] = "SELL",
+        'fact_trades'[realized_pnl] > 0
+    )
+RETURN
+DIVIDE(WinSells, TotalSells, 0.0)
+
+Profit Factor =
+VAR GrossWins =
+    CALCULATE(
+        SUM('fact_trades'[realized_pnl]),
+        'fact_trades'[action] = "SELL",
+        'fact_trades'[realized_pnl] > 0
+    )
+VAR GrossLosses =
+    ABS(
+        CALCULATE(
+            SUM('fact_trades'[realized_pnl]),
+            'fact_trades'[action] = "SELL",
+            'fact_trades'[realized_pnl] < 0
+        )
+    )
+RETURN
+DIVIDE(GrossWins, GrossLosses, 0.0)
+
+Payoff Ratio =
+VAR TotalEq = SUM('kpi_summary'[total_equity])
+VAR WeightedVal =
+    SUMX(
+        'kpi_summary',
+        'kpi_summary'[total_equity] * 'kpi_summary'[payoff_ratio]
+    )
+RETURN
+IF(
+    TotalEq > 0,
+    DIVIDE(WeightedVal, TotalEq, 0.0),
+    AVERAGE('kpi_summary'[payoff_ratio])
+)
+
+Expectativa Matematica BRL =
+VAR TotalSells = SUM('kpi_summary'[sell_trades])
+VAR WeightedByTrades =
+    SUMX(
+        'kpi_summary',
+        'kpi_summary'[sell_trades] * 'kpi_summary'[expectancy_brl]
+    )
+VAR TotalEq = SUM('kpi_summary'[total_equity])
+VAR WeightedByEq =
+    SUMX(
+        'kpi_summary',
+        'kpi_summary'[total_equity] * 'kpi_summary'[expectancy_brl]
+    )
+RETURN
+IF(
+    TotalSells > 0,
+    DIVIDE(WeightedByTrades, TotalSells, 0.0),
+    IF(
+        TotalEq > 0,
+        DIVIDE(WeightedByEq, TotalEq, 0.0),
+        AVERAGE('kpi_summary'[expectancy_brl])
+    )
+)
+
+Vendas Mes Isencao 20k BRL =
+MAX('kpi_summary'[tax_sold_month_brl])
+
+Margem Isenta 20k Restante BRL =
+VAR LimitBrl = MAX('kpi_summary'[tax_limit_brl])
+RETURN
+MAX(0.0, LimitBrl - [Vendas Mes Isencao 20k BRL])
+
+Utilizacao Cota 20k Pct =
+DIVIDE(
+    [Vendas Mes Isencao 20k BRL],
+    MAX('kpi_summary'[tax_limit_brl]),
+    0.0
+)
+
+Saldo Pendente Liquidacao D2 BRL =
+CALCULATE(
+    SUM('fact_cashflow_d2'[amount]),
+    'fact_cashflow_d2'[entry_kind] = "D2_SETTLEMENT",
+    'fact_cashflow_d2'[settled] = FALSE(),
+    'fact_cashflow_d2'[amount] > 0
+)
+
+Confianca Media Decisoes IA Pct =
+DIVIDE(
+    AVERAGE('fact_decisions'[confidence_pct]),
+    100.0,
+    0.0
+)
+
+Posicoes Protegidas Manualmente =
+CALCULATE(
+    COUNTROWS('fact_positions'),
+    'fact_positions'[do_not_touch] = TRUE()
+)

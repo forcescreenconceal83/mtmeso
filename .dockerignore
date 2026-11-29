@@ -1,0 +1,26 @@
+# 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+.env
+.venv
+venv
+GIT
+.git
+backups
+logs
+data
+mobile
+mobile_charts
+releases
+tests
+__pycache__
+.pytest_cache
+*.db
+*.db-wal
+*.db-shm
+*.enc
+*.key
+*.apk
+*.aab
+*.jks
+*.keystore
+*.zip
+*.tar.gz
